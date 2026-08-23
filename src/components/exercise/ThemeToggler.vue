@@ -5,17 +5,7 @@ const uiStore = useUiStore()
 </script>
 
 <template>
-  <button class="theme-btn" @click="uiStore.toggleTheme()">
+  <el-button size="small" :aria-label="uiStore.isDark ? '밝은 테마로' : '어두운 테마로'" @click="uiStore.toggleTheme()">
     {{ uiStore.themeIcon }}
-  </button>
+  </el-button>
 </template>
-
-<style scoped>
-.theme-btn {
-  padding: 4px 10px;
-  border: 1px solid #aaa;
-  border-radius: 5px;
-  background-color: transparent;
-  cursor: pointer;
-}
-</style>

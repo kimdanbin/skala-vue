@@ -8,6 +8,14 @@ import router from './router'
 import ElementPlus from 'element-plus'
 
 import 'element-plus/dist/index.css'
+// Element Plus 다크 테마 (html.dark 클래스에 반응)
+import 'element-plus/theme-chalk/dark/css-vars.css'
+
+const redirect = sessionStorage.getItem('redirect')
+if (redirect) {
+  sessionStorage.removeItem('redirect')
+  history.replaceState(null, '', redirect)
+}
 
 const app = createApp(App)
 

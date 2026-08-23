@@ -1,18 +1,19 @@
 <script setup>
 defineProps({
-  message: String
+  message: String,
 })
 </script>
 
 <template>
-  <p class="status-bar">{{ message }}</p>
+  <p class="status">{{ message }}</p>
 </template>
 
 <style scoped>
-.status-bar {
-  padding: 10px 14px;
-  background-color: #f1f3f5;
-  border-radius: 6px;
-  font-weight: bold;
+.status {
+  padding: 9px 14px;
+  margin-bottom: 18px;
+  border-left: 2px solid var(--border-strong);
+  font-size: 13px;
+  color: var(--text-muted);
 }
 </style>

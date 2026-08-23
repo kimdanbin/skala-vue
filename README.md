@@ -1,85 +1,190 @@
-# skala-vue
+# WearCast — 체감온도로 고르는 오늘의 옷
 
-This template should help get you started developing with Vue 3 in Vite.
+기온이 아니라 **체감온도**를 기준으로 오늘 무엇을 입을지 알려주는 날씨 대시보드입니다.
+SKALA Full-stack Engineering / Frontend framework (Vue.js) 과제로 제작했습니다.
 
-## Recommended IDE Setup
+🔗 **배포 주소** : https://kimdanbin.github.io/skala-vue/
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+---
 
-## Recommended Browser Setup
+## 왜 체감온도인가
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
+같은 29°라도 습도 84%인 날과 40%인 날은 전혀 다르게 느껴집니다.
+옷을 고를 때 실제 기준이 되는 것은 온도계 숫자가 아니라 몸이 느끼는 온도입니다.
 
-## Customize configuration
+WearCast는 OpenWeatherMap의 `feels_like` 값을 8단계 옷차림 기준에 대입해
+"지금 이 도시에서 무엇을 입어야 하는가"를 문장으로 알려줍니다.
 
-See [Vite Configuration Reference](https://vite.dev/config/).
+---
 
-## Project Setup
+## 주요 기능
 
-```sh
+| 화면 | 경로 | 내용 |
+|---|---|---|
+| 오늘 | `/` | 대표 도시 옷차림 판정, 체감온도 스펙트럼, 도시 카드 |
+| 도시 상세 | `/weather/:cityId` | 기온·체감 차이 분석, 시간대별 옷차림, 대기질 |
+| 기준표 | `/guide` | 체감온도 8단계 표, 온도 슬라이더, 내 도시 요약 |
+| 소개 | `/about` | 판정 기준과 기술 스택 |
+| 404 | `*` | Catch-all 처리 |
+
+- **체감온도 스펙트럼** — 축 범위가 데이터에 맞춰 자동 조정되어 계절과 무관하게 도시 간 차이가 드러납니다.
+- **판정 근거 제시** — 기온과 체감이 벌어지는 이유를 습도·바람으로 설명합니다.
+- **시간대별 옷차림** — 3시간 간격 예보를 아침·낮·저녁·밤으로 묶어 대표값을 뽑습니다.
+- **대기질 연동** — 지수가 나쁨 이상이면 '챙길 것'에 마스크가 자동 추가됩니다.
+- **℃ / ℉ 전환, 다크 모드** — Pinia 스토어로 전 화면이 상태를 공유합니다.
+
+---
+
+## 기술 스택
+
+Vue 3 (Composition API, `<script setup>`) · Vue Router · Pinia · Axios · Element Plus · Vite
+
+**외부 API** — OpenWeatherMap 3종
+`/weather` (현재 날씨) · `/forecast` (5일 3시간 예보) · `/air_pollution` (대기오염)
+
+---
+
+## 실행 방법
+
+```bash
 npm install
-```
 
-### Compile and Hot-Reload for Development
+# .env 파일 생성 후 API 키 입력
+cp .env.example .env
 
-```sh
 npm run dev
 ```
 
-### Compile and Minify for Production
+`.env` 에 OpenWeatherMap API 키를 넣습니다.
 
-```sh
-npm run build
+```
+VITE_WEATHER_API_KEY=발급받은_키
 ```
 
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-npm run lint
-```
-
+API 키는 `.gitignore` 로 저장소에서 제외되어 있습니다.
 
 ---
-<br>
-<br>
-<br>
 
-## Vue Syntax - Weather Mockup
+## 폴더 구조
 
-### 커스터마이징 내역
-- humidity 필드 추가, 70% 이상 시 v-if로 습도 경고 라벨 표시
-- status 값에 따라 :class 객체 바인딩으로 카드 배경색 분기
-- v-else-if로 날씨 아이콘 3종 분기 처리
-- favorite 필드 추가, 삼항 연산자로 ⭐/☆ 토글 구현 (.stop으로 버블링 차단)
+```
+src/
+├── main.js                    # Pinia · Router · Element Plus 전역 등록
+├── App.vue                    # 내비게이션 바 + <RouterView />
+├── router/
+│   └── index.js               # 라우트 정의, 지연 로딩, Catch-all
+├── api/
+│   ├── weatherApi.js          # 현재 날씨 / 예보 호출 및 응답 변환
+│   └── airApi.js              # 대기오염 호출 및 응답 변환
+├── utils/
+│   └── outfitRules.js         # 체감온도 8단계 판정 규칙 (순수 함수)
+├── stores/
+│   ├── configStore.js         # 온도 단위 (℃ / ℉)
+│   └── uiStore.js             # 라이트 / 다크 테마
+├── components/exercise/
+│   ├── BaseDashboardCard.vue  # slot 기반 공통 패널
+│   ├── SearchBar.vue          # 검색 입력 (props / emits)
+│   ├── WeatherCard.vue        # 도시 카드 (props / emits)
+│   ├── OutfitVerdict.vue      # 옷차림 판정 (홈·상세 공용)
+│   ├── TempSpectrum.vue       # 체감온도 축
+│   ├── ForecastStrip.vue      # 시간대별 옷차림
+│   ├── AirQualityPanel.vue    # 대기질
+│   ├── StatusBar.vue          # 선택 상태 표시
+│   ├── FavoriteToggler.vue    # 즐겨찾기 필터
+│   ├── UnitToggler.vue        # 단위 전환
+│   └── ThemeToggler.vue       # 테마 전환
+└── views/
+    ├── WeatherHomeView.vue
+    ├── WeatherDetailView.vue
+    ├── WeatherGuideView.vue
+    ├── WeatherAboutView.vue
+    └── NotFoundView.vue
+```
 
+---
 
+## 과제 요구사항 대응
 
-### Vue Components 커스터마이징
-- StatusBar.vue 추가 분리 (props만 받는 표현형 컴포넌트)
-- FavoriteToggler.vue 추가 분리 (props로 상태 수신, toggle-filter emit)
-- 각 컴포넌트별 style scoped 분리 적용
+### Vue Syntax (p.116)
 
+| 요구사항 | 구현 위치 |
+|---|---|
+| `v-for` 반복 출력, `:key` 에 id 바인딩 | `WeatherHomeView.vue` — `<WeatherCard v-for :key="city.id">` |
+| `v-if` / `v-else` 조건부 렌더링 | `WeatherCard.vue`, `TempSpectrum.vue` |
+| `:value` + `@input` (v-model 미사용) | `SearchBar.vue` — 한글 IME 조합 중 실시간 반영을 위해 분해 사용 |
+| 이벤트 수식어 `.stop` 으로 버블링 차단 | `WeatherCard.vue` — 카드 클릭과 버튼 클릭 분리 |
+| 본인 데이터 추가 | 체감온도·국가코드·현지시각·구름량 필드 확장 |
 
+### Composition API (p.145)
 
-### Pinia 커스터마이징
-- uiStore.js 추가 (theme state, isDark/themeIcon getters, toggleTheme action)
-- ThemeToggler.vue 추가하여 App.vue 내비게이션에 배치
-- configStore(단위)와 uiStore(표시 설정)로 관심사 분리
+| 요구사항 | 구현 위치 |
+|---|---|
+| `ref` 반응형 상태 | `WeatherHomeView.vue` — `weatherList`, `searchQuery`, `showOnlyFavorites` 등 |
+| `computed` 필터링 | `filteredWeatherList`, `visibleWeatherList`, `focusedCity` |
+| `watch` / `watchEffect` | 선택 상태·검색어·즐겨찾기 필터 감시 |
+| 검색 결과 없음 처리 | `el-empty` 로 분기 |
+| 본인 추가 (상태·computed·watcher) | 즐겨찾기 필터, 기준 도시 포커스 |
 
+### Vue Components (p.178)
 
-### Axios 커스터마이징
-- OpenWeatherMap API 연동 (현재 날씨 조회)
-- API 키 환경변수 처리 (.env, .gitignore)
-- Promise.all로 다중 도시 동시 조회
-- 로딩/에러 상태 분기 처리
-- OpenWeatherMap 아이콘 이미지 API 적용
+| 요구사항 | 구현 위치 |
+|---|---|
+| `WeatherParent.vue` (반응형 데이터 유지) | `components/exercise/WeatherParent.vue` (원본 보존) |
+| `BaseDashboardCard.vue` + `<slot>` | 기본 슬롯 + `actions` 이름있는 슬롯 |
+| `SearchBar.vue` props / `update-query` emit | `SearchBar.vue` |
+| `WeatherCard.vue` props / `select-card`·`click-detail` emit | `WeatherCard.vue` (+ `toggle-favorite` 추가) |
+| `<style scoped>` 분리 | 전 컴포넌트 적용 |
+| 추가 컴포넌트 | `OutfitVerdict`, `TempSpectrum`, `ForecastStrip`, `AirQualityPanel`, `StatusBar`, `FavoriteToggler`, `ThemeToggler` |
 
-### UI Library 커스터마이징
-- Element Plus 도입 (main.js 전역 등록)
-- 버튼을 el-button으로, 카드를 el-card로 교체
-- 기존 emit/이벤트 로직은 그대로 유지
+### Vue Router (p.196)
+
+| 요구사항 | 구현 위치 |
+|---|---|
+| 지연 로딩 | `router/index.js` — 전 라우트 `() => import(...)` |
+| Catch-all Route | `/:pathMatch(.*)*` → `NotFoundView.vue` (배열 최하단) |
+| `RouterLink` / `RouterView` | `App.vue` |
+| Programmatic Navigation | `WeatherHomeView.vue` — `router.push('/weather/' + id)` |
+| 동적 경로 매칭 (`cityId`) | `WeatherDetailView.vue` — `route.params.cityId` |
+| 본인 추가 view | `/guide` → `WeatherGuideView.vue` |
+
+### Pinia (p.212)
+
+| 요구사항 | 구현 위치 |
+|---|---|
+| `configStore.js` (state / getters / actions) | `unit` / `unitSymbol`·`isFahrenheit` / `toggleUnit`·`convertTemp` |
+| `UnitToggler.vue` 내비게이션 바 배치 | `App.vue` |
+| 메인·상세에 단위 적용 | 홈·상세·기준표 전 화면 |
+| 본인 추가 Store | `uiStore.js` — 다크 모드 (`theme` / `isDark`·`themeIcon` / `toggleTheme`) |
+
+### Axios (p.230)
+
+| 요구사항 | 구현 위치 |
+|---|---|
+| 실제 날씨 데이터 적용 | `api/weatherApi.js` — `Promise.all` 로 다중 도시 동시 조회 |
+| OpenWeatherMap API 추가 | `/forecast` (예보), `/air_pollution` (대기질) |
+| 로딩 / 에러 처리 | `el-skeleton`, `el-alert`, `try / catch / finally` |
+
+### UI Library (p.249)
+
+Element Plus 적용 — `el-card` `el-button` `el-tag` `el-slider` `el-skeleton` `el-alert` `el-empty`
+
+> `SearchBar` 만 네이티브 `input` 을 사용합니다. `el-input` 은 내부적으로 IME 조합이 끝난 뒤 값을 갱신해
+> 한글 입력이 한 글자씩 밀리기 때문입니다 (p.116 요구사항 3).
+
+### Build & Deployment (p.274)
+
+| 요구사항 | 처리 |
+|---|---|
+| ESLint 에러 제거 | `npm run lint` — 0 errors |
+| API 키 환경 변수 분리 | `.env` + `.gitignore`, GitHub Actions Secrets |
+| 빌드 | `npm run build` |
+| 호스팅 | GitHub Pages (GitHub Actions 자동 배포) |
+
+SPA 특성상 하위 경로 직접 접근 시 404가 발생하므로,
+`public/404.html` 에서 원 주소를 보관한 뒤 `main.js` 에서 복원하는 방식으로 처리했습니다.
+
+---
+
+## 데이터 출처
+
+[OpenWeatherMap](https://openweathermap.org/) — 현재 날씨, 5일 예보, 대기오염 정보

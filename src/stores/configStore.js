@@ -7,11 +7,20 @@ export const useConfigStore = defineStore('config', () => {
 
   // getters
   const unitSymbol = computed(() => (unit.value === 'celsius' ? '℃' : '℉'))
+  const isFahrenheit = computed(() => unit.value === 'fahrenheit')
 
   // actions
   const toggleUnit = () => {
     unit.value = unit.value === 'celsius' ? 'fahrenheit' : 'celsius'
   }
 
-  return { unit, unitSymbol, toggleUnit }
+  // 섭씨 원본값을 현재 단위로 변환 (원본 데이터는 건드리지 않음)
+  const convertTemp = (celsius) => {
+    if (unit.value === 'fahrenheit') {
+      return Math.round((celsius * 9) / 5 + 32)
+    }
+    return celsius
+  }
+
+  return { unit, unitSymbol, isFahrenheit, toggleUnit, convertTemp }
 })

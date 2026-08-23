@@ -1,23 +1,17 @@
 <script setup>
 defineProps({
-  isActive: Boolean
+  isActive: Boolean,
 })
 
 defineEmits(['toggle-filter'])
 </script>
 
 <template>
-  <button class="toggle-btn" @click="$emit('toggle-filter')">
-    {{ isActive ? '⭐ 즐겨찾기만 보는 중' : '전체 보는 중' }}
-  </button>
+  <el-button :class="{ on: isActive }" @click="$emit('toggle-filter')">
+    {{ isActive ? '★ 즐겨찾기만' : '☆ 전체' }}
+  </el-button>
 </template>
 
 <style scoped>
-.toggle-btn {
-  padding: 6px 12px;
-  border: 1px solid #aaa;
-  border-radius: 5px;
-  background-color: #fff;
-  cursor: pointer;
-}
+.on { color: var(--lv6); border-color: var(--lv6); }
 </style>

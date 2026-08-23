@@ -2,13 +2,31 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { useConfigStore } from '@/stores/configStore'
-import { fetchWeatherById, toCityItem } from '@/api/weatherApi'
+import {
+  fetchWeatherById,
+  fetchForecastById,
+  toCityItem,
+  toDayParts,
+  getLocalTime,
+  iconUrl,
+} from '@/api/weatherApi'
+import { fetchAirQuality, toAirItem } from '@/api/airApi'
+import { explainFeelsLike } from '@/utils/outfitRules'
+
+import BaseDashboardCard from '../components/exercise/BaseDashboardCard.vue'
+import OutfitVerdict from '../components/exercise/OutfitVerdict.vue'
+import ForecastStrip from '../components/exercise/ForecastStrip.vue'
+import AirQualityPanel from '../components/exercise/AirQualityPanel.vue'
 
 const route = useRoute()
 const configStore = useConfigStore()
 
+// 동적 경로 매칭으로 받은 도시 ID
 const cityId = route.params.cityId
+
 const cityInfo = ref(null)
+const dayParts = ref([])
+const air = ref(null)
 const isLoading = ref(false)
 const errorMessage = ref('')
 
@@ -17,11 +35,21 @@ const loadDetail = async () => {
   errorMessage.value = ''
 
   try {
-    const data = await fetchWeatherById(cityId)
-    cityInfo.value = toCityItem(data)
+    // 1) 현재 날씨를 먼저 받아야 좌표를 알 수 있다
+    const weather = await fetchWeatherById(cityId)
+    cityInfo.value = toCityItem(weather)
+
+    // 2) 예보와 대기질은 서로 무관하므로 동시에 요청
+    const [forecast, airData] = await Promise.all([
+      fetchForecastById(cityId),
+      fetchAirQuality(cityInfo.value.lat, cityInfo.value.lon),
+    ])
+
+    dayParts.value = toDayParts(forecast)
+    air.value = toAirItem(airData)
   } catch (error) {
     console.error(error)
-    errorMessage.value = '해당 도시 정보를 불러오지 못했습니다.'
+    errorMessage.value = '도시 정보를 불러오지 못했습니다.'
   } finally {
     isLoading.value = false
   }
@@ -31,40 +59,178 @@ onMounted(() => {
   loadDetail()
 })
 
-const displayTemp = computed(() => {
-  if (!cityInfo.value) return ''
-  const rawTemp = cityInfo.value.temp
-  if (configStore.unit === 'fahrenheit') {
-    return Math.round((rawTemp * 9) / 5 + 32)
-  }
-  return rawTemp
-})
+const localTime = computed(() =>
+  cityInfo.value ? getLocalTime(cityInfo.value.timezone) : '',
+)
+
+const feelsGap = computed(() =>
+  cityInfo.value ? explainFeelsLike(cityInfo.value) : null,
+)
+
+// 기온·체감 막대 길이 (둘 중 큰 값을 100%로)
+const barWidth = (value) => {
+  if (!cityInfo.value) return '0%'
+  const peak = Math.max(cityInfo.value.temp, cityInfo.value.feelsLike, 1)
+  return `${Math.max((value / peak) * 100, 8)}%`
+}
 </script>
 
 <template>
   <div class="detail">
-    <p v-if="isLoading">불러오는 중...</p>
-    <p v-else-if="errorMessage">{{ errorMessage }}</p>
-    <div v-else-if="cityInfo">
-      <img
-        :src="`https://openweathermap.org/img/wn/${cityInfo.icon}@2x.png`"
-        :alt="cityInfo.status"
-      />
-      <h2>{{ cityInfo.name }} 상세 기상관측</h2>
-      <p>기온: {{ displayTemp }}{{ configStore.unitSymbol }}</p>
-      <p>날씨: {{ cityInfo.status }}</p>
-      <p>습도: {{ cityInfo.humidity }}%</p>
-      <p>풍속: {{ cityInfo.wind }} m/s</p>
-      <p>기압: {{ cityInfo.pressure }} hPa</p>
-    </div>
+    <RouterLink to="/" class="back">← 오늘 화면으로</RouterLink>
 
-    <RouterLink to="/">← 메인 대시보드로 돌아가기</RouterLink>
+    <el-skeleton v-if="isLoading" :rows="6" animated />
+
+    <el-alert
+      v-else-if="errorMessage"
+      :title="errorMessage"
+      type="error"
+      :closable="false"
+      show-icon
+    />
+
+    <template v-else-if="cityInfo">
+      <header class="head">
+        <div>
+          <p class="place">
+            <span class="country">{{ cityInfo.country }}</span>{{ cityInfo.name }}
+          </p>
+          <p class="sub">현지 {{ localTime }} · {{ cityInfo.status }}</p>
+        </div>
+        <img :src="iconUrl(cityInfo.icon, '4x')" :alt="cityInfo.status" class="big-icon" />
+      </header>
+
+      <OutfitVerdict
+        :city-item="cityInfo"
+        :air-level="air ? air.level : null"
+      />
+
+      <BaseDashboardCard
+        title="왜 이렇게 느껴질까"
+        :subtitle="feelsGap.headline"
+      >
+        <div class="bars">
+          <div class="bar-row">
+            <span class="bar-label">기온</span>
+            <div class="bar-track">
+              <span class="bar actual" :style="{ width: barWidth(cityInfo.temp) }"></span>
+            </div>
+            <span class="bar-value">
+              {{ configStore.convertTemp(cityInfo.temp) }}{{ configStore.unitSymbol }}
+            </span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-label">체감</span>
+            <div class="bar-track">
+              <span class="bar feels" :style="{ width: barWidth(cityInfo.feelsLike) }"></span>
+            </div>
+            <span class="bar-value strong">
+              {{ configStore.convertTemp(cityInfo.feelsLike) }}{{ configStore.unitSymbol }}
+            </span>
+          </div>
+        </div>
+
+        <ul class="reasons">
+          <li v-for="reason in feelsGap.reasons" :key="reason">{{ reason }}</li>
+        </ul>
+
+        <dl class="facts">
+          <div><dt>습도</dt><dd>{{ cityInfo.humidity }}%</dd></div>
+          <div><dt>바람</dt><dd>{{ cityInfo.wind }}m/s</dd></div>
+          <div><dt>구름</dt><dd>{{ cityInfo.clouds }}%</dd></div>
+          <div><dt>기압</dt><dd>{{ cityInfo.pressure }}hPa</dd></div>
+        </dl>
+      </BaseDashboardCard>
+
+      <BaseDashboardCard
+        v-if="dayParts.length"
+        title="시간대별 옷차림"
+        subtitle="3시간 간격 예보를 아침·낮·저녁·밤으로 묶었습니다."
+      >
+        <ForecastStrip :parts="dayParts" />
+      </BaseDashboardCard>
+
+      <BaseDashboardCard
+        v-if="air"
+        title="대기질"
+        subtitle="OpenWeatherMap 대기오염 정보"
+      >
+        <AirQualityPanel :air="air" />
+      </BaseDashboardCard>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.detail {
-  padding: 16px;
-  line-height: 1.8;
+.back {
+  display: inline-block;
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 8px 0 18px;
+}
+
+.back:hover { color: var(--text); }
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.place { font-size: 40px; font-weight: 800; letter-spacing: -0.04em; }
+
+.country {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+  margin-right: 8px;
+  vertical-align: 8px;
+}
+
+.sub { font-size: 14px; color: var(--text-muted); margin-top: 4px; }
+
+.big-icon { width: 96px; height: 96px; }
+
+.bars { display: flex; flex-direction: column; gap: 10px; }
+
+.bar-row { display: flex; align-items: center; gap: 12px; }
+
+.bar-label { width: 34px; font-size: 12px; color: var(--text-faint); }
+
+.bar-track {
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  overflow: hidden;
+}
+
+.bar { display: block; height: 100%; border-radius: 999px; }
+.bar.actual { background: var(--border-strong); }
+.bar.feels { background: var(--lv7); }
+
+.bar-value { width: 56px; text-align: right; font-size: 14px; color: var(--text-muted); }
+.bar-value.strong { font-weight: 700; color: var(--text); }
+
+.reasons { margin: 16px 0 0; padding-left: 18px; }
+.reasons li { font-size: 14px; color: var(--text-muted); line-height: 1.8; }
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 14px;
+  margin: 18px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.facts dt { font-size: 11px; color: var(--text-faint); margin-bottom: 3px; }
+.facts dd { font-size: 17px; font-weight: 700; margin: 0; }
+
+@media (max-width: 720px) {
+  .place { font-size: 30px; }
+  .big-icon { width: 68px; height: 68px; }
 }
 </style>
