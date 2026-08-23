@@ -11,12 +11,14 @@ import {
   iconUrl,
 } from '@/api/weatherApi'
 import { fetchAirQuality, toAirItem } from '@/api/airApi'
+import { fetchUvIndex, toUvItem } from '@/api/uvApi'
 import { explainFeelsLike } from '@/utils/outfitRules'
 
 import BaseDashboardCard from '../components/exercise/BaseDashboardCard.vue'
 import OutfitVerdict from '../components/exercise/OutfitVerdict.vue'
 import ForecastStrip from '../components/exercise/ForecastStrip.vue'
 import AirQualityPanel from '../components/exercise/AirQualityPanel.vue'
+import UvIndexPanel from '../components/exercise/UvIndexPanel.vue'
 
 const route = useRoute()
 const configStore = useConfigStore()
@@ -27,6 +29,7 @@ const cityId = route.params.cityId
 const cityInfo = ref(null)
 const dayParts = ref([])
 const air = ref(null)
+const uv = ref(null)
 const isLoading = ref(false)
 const errorMessage = ref('')
 
@@ -39,14 +42,17 @@ const loadDetail = async () => {
     const weather = await fetchWeatherById(cityId)
     cityInfo.value = toCityItem(weather)
 
-    // 2) 예보와 대기질은 서로 무관하므로 동시에 요청
-    const [forecast, airData] = await Promise.all([
+    // 2) 예보 · 대기질 · 자외선은 서로 무관하므로 동시에 요청
+    const { lat, lon } = cityInfo.value
+    const [forecast, airData, uvData] = await Promise.all([
       fetchForecastById(cityId),
-      fetchAirQuality(cityInfo.value.lat, cityInfo.value.lon),
+      fetchAirQuality(lat, lon),
+      fetchUvIndex(lat, lon),
     ])
 
     dayParts.value = toDayParts(forecast)
     air.value = toAirItem(airData)
+    uv.value = toUvItem(uvData)
   } catch (error) {
     console.error(error)
     errorMessage.value = '도시 정보를 불러오지 못했습니다.'
@@ -103,6 +109,7 @@ const barWidth = (value) => {
       <OutfitVerdict
         :city-item="cityInfo"
         :air-level="air ? air.level : null"
+        :uv-index="uv ? uv.value : null"
       />
 
       <BaseDashboardCard
@@ -151,11 +158,20 @@ const barWidth = (value) => {
       </BaseDashboardCard>
 
       <BaseDashboardCard
-        v-if="air"
-        title="대기질"
-        subtitle="OpenWeatherMap 대기오염 정보"
+        v-if="air || uv"
+        title="공기와 햇볕"
+        subtitle="대기오염은 OpenWeatherMap, 자외선은 Open-Meteo 자료입니다."
       >
-        <AirQualityPanel :air="air" />
+        <div class="env-grid">
+          <div v-if="air" class="env-box">
+            <p class="env-label">대기질</p>
+            <AirQualityPanel :air="air" />
+          </div>
+          <div v-if="uv" class="env-box">
+            <p class="env-label">자외선</p>
+            <UvIndexPanel :uv="uv" />
+          </div>
+        </div>
       </BaseDashboardCard>
     </template>
   </div>
@@ -224,6 +240,22 @@ const barWidth = (value) => {
   margin: 18px 0 0;
   padding-top: 16px;
   border-top: 1px solid var(--border);
+}
+
+.env-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 26px;
+}
+
+.env-box { display: flex; flex-direction: column; gap: 12px; }
+
+.env-label {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--text-faint);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
 }
 
 .facts dt { font-size: 11px; color: var(--text-faint); margin-bottom: 3px; }

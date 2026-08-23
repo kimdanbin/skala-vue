@@ -30,7 +30,7 @@ WearCast는 OpenWeatherMap의 `feels_like` 값을 8단계 옷차림 기준에 �
 - **체감온도 스펙트럼** — 축 범위가 데이터에 맞춰 자동 조정되어 계절과 무관하게 도시 간 차이가 드러납니다.
 - **판정 근거 제시** — 기온과 체감이 벌어지는 이유를 습도·바람으로 설명합니다.
 - **시간대별 옷차림** — 3시간 간격 예보를 아침·낮·저녁·밤으로 묶어 대표값을 뽑습니다.
-- **대기질 연동** — 지수가 나쁨 이상이면 '챙길 것'에 마스크가 자동 추가됩니다.
+- **대기질 · 자외선 연동** — 대기질이 나쁨 이상이면 마스크, 자외선 지수가 3 이상이면 선크림이 '챙길 것'에 자동 추가됩니다.
 - **℃ / ℉ 전환, 다크 모드** — Pinia 스토어로 전 화면이 상태를 공유합니다.
 
 ---
@@ -39,8 +39,14 @@ WearCast는 OpenWeatherMap의 `feels_like` 값을 8단계 옷차림 기준에 �
 
 Vue 3 (Composition API, `<script setup>`) · Vue Router · Pinia · Axios · Element Plus · Vite
 
-**외부 API** — OpenWeatherMap 3종
-`/weather` (현재 날씨) · `/forecast` (5일 3시간 예보) · `/air_pollution` (대기오염)
+**외부 API**
+
+| 제공처 | 엔드포인트 | 용도 |
+|---|---|---|
+| OpenWeatherMap | `/weather` | 현재 날씨 |
+| OpenWeatherMap | `/forecast` | 5일 3시간 예보 |
+| OpenWeatherMap | `/air_pollution` | 대기오염 |
+| Open-Meteo | `/v1/forecast` | 자외선 지수 (API 키 불필요) |
 
 ---
 
@@ -75,7 +81,8 @@ src/
 │   └── index.js               # 라우트 정의, 지연 로딩, Catch-all
 ├── api/
 │   ├── weatherApi.js          # 현재 날씨 / 예보 호출 및 응답 변환
-│   └── airApi.js              # 대기오염 호출 및 응답 변환
+│   ├── airApi.js              # 대기오염 호출 및 응답 변환
+│   └── uvApi.js               # 자외선 지수 호출 및 응답 변환 (Open-Meteo)
 ├── utils/
 │   └── outfitRules.js         # 체감온도 8단계 판정 규칙 (순수 함수)
 ├── stores/
@@ -89,6 +96,7 @@ src/
 │   ├── TempSpectrum.vue       # 체감온도 축
 │   ├── ForecastStrip.vue      # 시간대별 옷차림
 │   ├── AirQualityPanel.vue    # 대기질
+│   ├── UvIndexPanel.vue       # 자외선 지수
 │   ├── StatusBar.vue          # 선택 상태 표시
 │   ├── FavoriteToggler.vue    # 즐겨찾기 필터
 │   ├── UnitToggler.vue        # 단위 전환
@@ -162,11 +170,18 @@ src/
 |---|---|
 | 실제 날씨 데이터 적용 | `api/weatherApi.js` — `Promise.all` 로 다중 도시 동시 조회 |
 | OpenWeatherMap API 추가 | `/forecast` (예보), `/air_pollution` (대기질) |
+| 기타 외부 API 추가 | Open-Meteo 자외선 지수 (`api/uvApi.js`) |
 | 로딩 / 에러 처리 | `el-skeleton`, `el-alert`, `try / catch / finally` |
+
+자외선 지수를 받으면 실측값(3 이상 선크림 / 6 이상 선글라스 / 8 이상 모자)으로 판단하고,
+받지 못하면 날씨·기온 기반 추정으로 되돌아갑니다. 외부 API가 실패해도 앱은 계속 동작합니다.
 
 ### UI Library (p.249)
 
-Element Plus 적용 — `el-card` `el-button` `el-tag` `el-slider` `el-skeleton` `el-alert` `el-empty`
+Element Plus 적용 — `el-card` `el-button` `el-tag` `el-slider` `el-skeleton` `el-alert` `el-empty` `el-radio-group`
+
+온도 단위와 화면 테마는 `el-radio-button` 세그먼트 컨트롤로 만들어 현재 선택 상태가 드러나게 했습니다.
+스토어 값을 `v-model` 에 연결하기 위해 `get` / `set` 을 가진 쓰기 가능한 `computed` 를 사용했습니다.
 
 > `SearchBar` 만 네이티브 `input` 을 사용합니다. `el-input` 은 내부적으로 IME 조합이 끝난 뒤 값을 갱신해
 > 한글 입력이 한 글자씩 밀리기 때문입니다 (p.116 요구사항 3).
@@ -187,4 +202,5 @@ SPA 특성상 하위 경로 직접 접근 시 404가 발생하므로,
 
 ## 데이터 출처
 
-[OpenWeatherMap](https://openweathermap.org/) — 현재 날씨, 5일 예보, 대기오염 정보
+- [OpenWeatherMap](https://openweathermap.org/) — 현재 날씨, 5일 예보, 대기오염 정보
+- [Open-Meteo](https://open-meteo.com/) — 자외선 지수

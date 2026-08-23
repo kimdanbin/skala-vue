@@ -7,13 +7,16 @@ import { iconUrl } from '@/api/weatherApi'
 const props = defineProps({
   cityItem: Object,
   airLevel: { type: Number, default: null },
+  uvIndex: { type: Number, default: null },
   compact: { type: Boolean, default: false },
 })
 
 const configStore = useConfigStore()
 
 const level = computed(() => getOutfitLevel(props.cityItem.feelsLike))
-const gear = computed(() => getGearList(props.cityItem, props.airLevel))
+const gear = computed(() =>
+  getGearList(props.cityItem, { airLevel: props.airLevel, uv: props.uvIndex }),
+)
 const feels = computed(() => configStore.convertTemp(props.cityItem.feelsLike))
 const actual = computed(() => configStore.convertTemp(props.cityItem.temp))
 </script>

@@ -99,18 +99,25 @@ export const getOutfitLevel = (feelsLike) => {
 
 /**
  * 날씨 상태에 따라 '챙길 것'을 계산한다.
- * cityItem: toCityItem()이 만든 객체
- * airLevel: 대기질 지수 1~5 (없으면 null)
+ * cityItem : toCityItem()이 만든 객체
+ * extra    : { airLevel: 1~5, uv: 자외선 지수 } — 없으면 생략 가능
  */
-export const getGearList = (cityItem, airLevel = null) => {
+export const getGearList = (cityItem, extra = {}) => {
+  const { airLevel = null, uv = null } = extra
   const gear = []
 
   if (cityItem.condition === 'rain') gear.push({ icon: '☂️', label: '우산' })
   if (cityItem.condition === 'snow') gear.push({ icon: '🧤', label: '미끄럼 주의' })
-  if (cityItem.condition === 'clear' && cityItem.temp >= 25) {
+
+  // 자외선 지수를 받았으면 실측값으로 판단하고, 없으면 날씨·기온으로 추정한다
+  if (uv !== null) {
+    if (uv >= 3) gear.push({ icon: '🧴', label: '선크림' })
+    if (uv >= 6) gear.push({ icon: '🕶️', label: '선글라스' })
+    if (uv >= 8) gear.push({ icon: '🧢', label: '모자' })
+  } else if (cityItem.condition === 'clear' && cityItem.temp >= 25) {
     gear.push({ icon: '🧴', label: '선크림' })
-    gear.push({ icon: '🕶️', label: '선글라스' })
   }
+
   if (cityItem.wind >= 8) gear.push({ icon: '🌬️', label: '바람막이' })
   if (cityItem.feelsLike <= 4) gear.push({ icon: '🧣', label: '목도리' })
   if (airLevel !== null && airLevel >= 4) gear.push({ icon: '😷', label: '마스크' })
